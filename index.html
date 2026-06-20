@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Web - Umar Chat Room</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&display=swap');
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+        
+        :root {
+            --wa-bg: #efeae2;
+            --wa-outgoing: #d9fdd3;
+            --wa-incoming: #ffffff;
+            --wa-text: #111b21;
+            --wa-meta: #667781;
+            --wa-panel-bg: #f0f2f5;
+            --wa-border: #d1d7db;
+            --wa-primary: #00a884;
+            --wa-icon: #54656f;
+        }
+
+        body { 
+            background-color: #d1d7db; 
+            height: 100vh; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Desktop Green Background Stripe */
+        body::before {
+            content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 127px; background: var(--wa-primary); z-index: -1;
+        }
+
+        /* Login Overlay */
+        #loginOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #f0f2f5; z-index: 1000; display: flex; justify-content: center; align-items: center;
+        }
+        .login-box {
+            background: white; padding: 40px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); text-align: center; width: 90%; max-width: 400px;
+            animation: slideUp 0.5s ease;
+        }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .login-box i.fa-whatsapp { font-size: 60px; color: #25D366; margin-bottom: 20px; }
+        .login-box h2 { color: #111b21; margin-bottom: 10px; font-weight: 600; font-size: 22px; }
+        .login-box p { color: var(--wa-meta); margin-bottom: 25px; font-size: 15px; }
+        .login-box input {
+            width: 100%; padding: 12px 15px; margin-bottom: 20px; border: 1px solid #ddd; border-radius: 5px; font-size: 16px; outline: none; transition: 0.3s;
+        }
+        .login-box input:focus { border-color: var(--wa-primary); }
+        .login-box button {
+            background: var(--wa-primary); color: white; border: none; padding: 12px 20px; border-radius: 5px; font-size: 16px; cursor: pointer; width: 100%; transition: 0.2s; font-weight: bold;
+        }
+        .login-box button:hover { background: #008f6f; }
+
+        /* App Wrapper for Full Page Layout */
+        .app-wrapper {
+            width: 100%; height: 100%; 
+            background: #fff; 
+            display: none; 
+            flex-direction: row; 
+            box-shadow: 0 1px 1px 0 rgba(0,0,0,.06), 0 2px 5px 0 rgba(0,0,0,.2);
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Large desktop view like WhatsApp Web */
+        @media (min-width: 1440px) {
+            .app-wrapper { width: 1400px; height: calc(100vh - 38px); border-radius: 3px; top: 19px; }
+        }
+
+        /* Sidebar (Members List) */
+        .sidebar {
+            width: 30%; min-width: 300px; max-width: 420px; background: #ffffff; display: flex; flex-direction: column; border-left: 1px solid var(--wa-border); z-index: 2;
+        }
+        
+        .sidebar-header {
+            height: 60px; background: var(--wa-panel-bg); display: flex; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--wa-border); gap: 15px;
+        }
+        .sidebar-header img { width: 40px; height: 40px; border-radius: 50%; }
+        .sidebar-header h3 { font-size: 16px; font-weight: 600; color: var(--wa-text); flex: 1; }
+        
+        .sidebar-search {
+            padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--wa-border);
+        }
+        .search-wrapper {
+            background: var(--wa-panel-bg); border-radius: 8px; display: flex; align-items: center; padding: 6px 12px; gap: 10px;
+        }
+        .search-wrapper i { color: var(--wa-icon); font-size: 14px; }
+        .search-wrapper input { border: none; background: transparent; flex: 1; font-size: 14px; outline: none; }
+
+        .members-list { flex: 1; overflow-y: auto; background: #ffffff; }
+        .members-list::-webkit-scrollbar { width: 6px; }
+        .members-list::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); }
+        
+        .member-item { display: flex; align-items: center; padding: 0 12px; cursor: pointer; transition: background 0.2s; }
+        .member-item:hover { background: #f5f6f6; }
+        .member-avatar { width: 49px; height: 49px; border-radius: 50%; background: #dfe5e7; display: flex; justify-content: center; align-items: center; overflow: hidden; margin: 12px 15px 12px 0; flex-shrink: 0; }
+        .member-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .member-info-container { flex: 1; border-bottom: 1px solid #f2f2f2; padding: 12px 0; display: flex; flex-direction: column; justify-content: center; }
+        .member-item:last-child .member-info-container { border-bottom: none; }
+        .member-name { font-size: 16px; color: var(--wa-text); display: flex; justify-content: space-between; align-items: center; }
+        .member-status { font-size: 13px; color: var(--wa-meta); margin-top: 2px; }
+        .online-dot { width: 10px; height: 10px; background: #25D366; border-radius: 50%; display: inline-block; box-shadow: 0 0 5px rgba(37,211,102,0.5); }
+
+        /* Main Chat */
+        .main-chat { flex: 1; display: flex; flex-direction: column; position: relative; background-color: var(--wa-bg); }
+        .main-chat::before {
+            content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0.4;
+            background-image: url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png'); background-size: cover; background-repeat: repeat; z-index: 0;
+        }
+
+        .header { height: 60px; background: var(--wa-panel-bg); padding: 10px 16px; display: flex; align-items: center; gap: 15px; border-bottom: 1px solid var(--wa-border); z-index: 10; position: relative; }
+        .header-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #dfe5e7; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .header-avatar img { width: 100%; height: 100%; }
+        .header-info { flex: 1; }
+        .header-info h2 { font-size: 16px; font-weight: 600; color: var(--wa-text); }
+        .header-info p { font-size: 13px; color: var(--wa-meta); margin-top: 2px; }
+        .header-actions { display: flex; gap: 24px; font-size: 20px; color: var(--wa-icon); }
+        .header-actions i { cursor: pointer; transition: 0.2s; }
+        .header-actions i:hover { color: #111b21; }
+
+        /* Chat Area */
+        .chat-area { flex: 1; padding: 20px 6%; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; z-index: 1; position: relative; }
+        .chat-area::-webkit-scrollbar { width: 6px; }
+        .chat-area::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); }
+        
+        .date-divider { text-align: center; margin: 15px 0; }
+        .date-divider span { background: #fff; color: #54656f; font-size: 12.5px; padding: 6px 12px; border-radius: 8px; box-shadow: 0 1px 1px rgba(0,0,0,0.05); }
+
+        .message { 
+            max-width: 65%; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; line-height: 1.4; position: relative; color: var(--wa-text); word-wrap: break-word; box-shadow: 0 1px 1px rgba(0,0,0,0.1); 
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn { 0% { opacity: 0; transform: translateY(10px) scale(0.95); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+        
+        .message::before { content: ""; position: absolute; top: 0; width: 0; height: 0; border: 8px solid transparent; }
+        
+        .msg-incoming { background: var(--wa-incoming); align-self: flex-start; border-top-right-radius: 0; }
+        .msg-incoming::before { right: -8px; border-top-color: var(--wa-incoming); border-left-color: var(--wa-incoming); }
+        
+        .msg-outgoing { background: var(--wa-outgoing); align-self: flex-end; border-top-left-radius: 0; }
+        .msg-outgoing::before { left: -8px; border-top-color: var(--wa-outgoing); border-right-color: var(--wa-outgoing); }
+
+        .sender-name { font-size: 12.5px; font-weight: bold; color: #027eb5; margin-bottom: 2px; display: block; }
+        .msg-outgoing .sender-name { display: none; }
+
+        .msg-meta { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 11px; color: var(--wa-meta); float: left; margin-top: 5px; margin-right: 15px; }
+        .msg-meta i.fa-check-double { color: #53bdeb; font-size: 14px; }
+        .delete-icon { cursor: pointer; color: var(--wa-meta); margin-right: 4px; transition: color 0.2s; font-size: 13px; }
+        .delete-icon:hover { color: #e53935; }
+
+        .message img { max-width: 100%; border-radius: 6px; margin-bottom: 5px; display: block; cursor: pointer; }
+        .message audio { width: 250px; height: 40px; margin-top: 5px; outline: none; }
+
+        /* Input Area */
+        .input-area { background: var(--wa-panel-bg); padding: 10px 16px; display: flex; align-items: flex-end; gap: 15px; z-index: 10; position: relative; }
+        .icon-btn { background: none; border: none; color: var(--wa-icon); font-size: 24px; cursor: pointer; display: flex; justify-content: center; align-items: center; transition: color 0.2s; padding: 8px; }
+        .icon-btn:hover { color: #111b21; }
+        
+        .input-wrapper { flex: 1; background: white; border-radius: 8px; display: flex; align-items: center; padding: 9px 12px; min-height: 42px; border: 1px solid #fff; }
+        .msg-input { flex: 1; border: none; outline: none; font-size: 15px; padding: 0 5px; max-height: 100px; overflow-y: auto; resize: none; background: transparent; line-height: 22px; color: var(--wa-text); }
+        .msg-input::placeholder { color: var(--wa-meta); }
+
+        .action-btn { background: none; border: none; color: var(--wa-icon); cursor: pointer; font-size: 24px; padding: 8px; transition: 0.2s; }
+        .action-btn:hover { color: #111b21; }
+        .action-btn.recording { color: #e53935; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        
+        #fileInput, #imageInput { display: none; }
+        
+        /* Attachment Menu */
+        .attach-menu { position: absolute; bottom: 65px; right: 20px; background: white; border-radius: 16px; padding: 20px; display: none; grid-template-columns: repeat(3, 1fr); gap: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); z-index: 100; animation: scaleUp 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes scaleUp { from { opacity: 0; transform: scale(0.8) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        .attach-menu.active { display: grid; }
+        .attach-item-wrapper { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; }
+        .attach-item { width: 50px; height: 50px; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: white; font-size: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); transition: transform 0.2s; }
+        .attach-item-wrapper:hover .attach-item { transform: scale(1.05); }
+        .attach-item-wrapper span { font-size: 13px; color: var(--wa-text); }
+        
+        .bg-image { background: linear-gradient(135deg, #bf59cf, #9c27b0); }
+        .bg-cam { background: linear-gradient(135deg, #e91e63, #c2185b); }
+        .bg-doc { background: linear-gradient(135deg, #5157ae, #3f51b5); }
+
+        .message::after { content: ""; display: table; clear: both; }
+
+        /* Responsive Sidebar Toggle */
+        @media (max-width: 768px) {
+            .app-wrapper { flex-direction: column; }
+            .sidebar { width: 100%; max-width: 100%; border-left: none; border-bottom: 1px solid var(--wa-border); display: none; height: 40vh; }
+            .sidebar.show { display: flex; }
+            .main-chat { height: 60vh; }
+            .message { max-width: 85%; }
+            .chat-area { padding: 20px 15px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Login Screen -->
+<div id="loginOverlay">
+    <div class="login-box">
+        <i class="fa-brands fa-whatsapp"></i>
+        <h2>Welcome to WhatsApp Web</h2>
+        <p>Enter your name to join the global room</p>
+        <input type="text" id="usernameInput" placeholder="آپ کا نام..." autocomplete="off">
+        <button id="joinBtn">Join Room</button>
+    </div>
+</div>
+
+<!-- Main App -->
+<div class="app-wrapper" id="appContainer">
+    
+    <!-- Sidebar for Members List -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <img src="https://ui-avatars.com/api/?name=Members&background=00a884&color=fff" alt="Members">
+            <h3>گروپ ممبرز (Members)</h3>
+            <i class="fa-solid fa-users" style="color: var(--wa-icon); font-size: 20px;"></i>
+        </div>
+        <div class="sidebar-search">
+            <div class="search-wrapper">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="searchMembers" placeholder="ممبر تلاش کریں...">
+            </div>
+        </div>
+        <div class="members-list" id="membersList">
+            <!-- Realtime members will load here -->
+        </div>
+    </div>
+
+    <!-- Main Chat Box -->
+    <div class="main-chat">
+        <div class="header">
+            <div class="header-avatar" id="toggleSidebar" style="cursor: pointer;" title="Show Members">
+                <img src="https://ui-avatars.com/api/?name=Umar+Room&background=dfe5e7&color=111b21" alt="Group">
+            </div>
+            <div class="header-info">
+                <h2>Umar Chat Room</h2>
+                <p id="onlineStatus">Connecting...</p>
+            </div>
+            <div class="header-actions">
+                <i class="fa-solid fa-magnifying-glass" title="Search"></i>
+                <i class="fa-solid fa-ellipsis-vertical" title="Menu"></i>
+            </div>
+        </div>
+
+        <div class="chat-area" id="chatBox">
+            <div class="date-divider"><span>آج</span></div>
+        </div>
+
+        <div class="attach-menu" id="attachMenu">
+            <div class="attach-item-wrapper" id="imageUploadBtn">
+                <div class="attach-item bg-image"><i class="fa-solid fa-image"></i></div>
+                <span>Gallery</span>
+            </div>
+            <div class="attach-item-wrapper" onclick="alert('کیمرہ فیچر جلد آرہا ہے')">
+                <div class="attach-item bg-cam"><i class="fa-solid fa-camera"></i></div>
+                <span>Camera</span>
+            </div>
+            <div class="attach-item-wrapper" onclick="alert('ڈاکومنٹ فیچر جلد آرہا ہے')">
+                <div class="attach-item bg-doc"><i class="fa-solid fa-file-lines"></i></div>
+                <span>Document</span>
+            </div>
+            <input type="file" id="imageInput" accept="image/*">
+        </div>
+
+        <div class="input-area">
+            <button class="icon-btn" title="Emoji"><i class="fa-regular fa-face-smile"></i></button>
+            <button class="icon-btn" id="attachBtn" title="Attach"><i class="fa-solid fa-paperclip"></i></button>
+            <div class="input-wrapper">
+                <textarea class="msg-input" id="msgInput" placeholder="میسج ٹائپ کریں..." rows="1"></textarea>
+            </div>
+            <button class="action-btn" id="mainActionBtn">
+                <i class="fa-solid fa-microphone" id="actionIcon" data-mode="mic"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyBqUMBCQWEyrYayVbRBSxpRyoEQns0C2pI",
+        authDomain: "whatsapp-tank.firebaseapp.com",
+        databaseURL: "https://whatsapp-tank-default-rtdb.firebaseio.com",
+        projectId: "whatsapp-tank",
+        storageBucket: "whatsapp-tank.firebasestorage.app",
+        messagingSenderId: "1075894960170",
+        appId: "1:1075894960170:web:55ca10573cf5d705af8353",
+        measurementId: "G-D20HD78P7X"
+    };
+    
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+    const storage = firebase.storage();
+
+    let currentUser = localStorage.getItem('wa_username');
+    let userRef = null;
+    
+    const loginOverlay = document.getElementById('loginOverlay');
+    const appContainer = document.getElementById('appContainer');
+    const usernameInput = document.getElementById('usernameInput');
+    const joinBtn = document.getElementById('joinBtn');
+    
+    function initUser(name) {
+        currentUser = name;
+        localStorage.setItem('wa_username', name);
+        loginOverlay.style.display = 'none';
+        appContainer.style.display = 'flex';
+        
+        // Setup Realtime Presence
+        userRef = database.ref("members/" + name);
+        userRef.set({
+            name: name,
+            joinedAt: Date.now(),
+            online: true
+        });
+        
+        // Remove user from list when they close the tab
+        userRef.onDisconnect().remove();
+    }
+
+    if (currentUser) {
+        initUser(currentUser);
+    }
+
+    joinBtn.addEventListener('click', () => {
+        const name = usernameInput.value.trim();
+        if (name) {
+            initUser(name);
+        }
+    });
+
+    usernameInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') joinBtn.click();
+    });
+
+    // Mobile Sidebar Toggle
+    document.getElementById('toggleSidebar').addEventListener('click', () => {
+        document.getElementById('sidebar').classList.toggle('show');
+    });
+
+    // Handle Realtime Members List
+    database.ref("members").on("value", (snapshot) => {
+        const membersList = document.getElementById('membersList');
+        membersList.innerHTML = '';
+        let onlineCount = 0;
+        
+        snapshot.forEach((childSnapshot) => {
+            const data = childSnapshot.val();
+            onlineCount++;
+            
+            // Generate consistent color based on name
+            const colors = ['#027eb5', '#35cd96', '#e542a3', '#91ab01', '#ba33dc', '#dfb610'];
+            const colorIndex = data.name.length % colors.length;
+            const bg = colors[colorIndex].replace('#', '');
+            
+            const div = document.createElement('div');
+            div.className = 'member-item';
+            div.innerHTML = `
+                <div class="member-avatar">
+                    <img src="https://ui-avatars.com/api/?name=${encodeURIComponent(data.name)}&background=${bg}&color=fff" alt="${data.name}">
+                </div>
+                <div class="member-info-container">
+                    <div class="member-name">
+                        ${data.name} ${data.name === currentUser ? '(آپ)' : ''}
+                        ${data.online ? '<span class="online-dot"></span>' : ''}
+                    </div>
+                    <div class="member-status">آن لائن</div>
+                </div>
+            `;
+            membersList.appendChild(div);
+        });
+        
+        document.getElementById('onlineStatus').innerText = `${onlineCount} ممبرز آن لائن`;
+    });
+
+    // Member Search Filter
+    document.getElementById('searchMembers').addEventListener('input', function(e) {
+        const term = e.target.value.toLowerCase();
+        const items = document.querySelectorAll('.member-item');
+        items.forEach(item => {
+            const name = item.querySelector('.member-name').textContent.toLowerCase();
+            if(name.includes(term)) {
+                item.style.display = 'flex';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    });
+
+    const chatBox = document.getElementById('chatBox');
+    const msgInput = document.getElementById('msgInput');
+    const mainActionBtn = document.getElementById('mainActionBtn');
+    const actionIcon = document.getElementById('actionIcon');
+    const attachBtn = document.getElementById('attachBtn');
+    const attachMenu = document.getElementById('attachMenu');
+    const imageUploadBtn = document.getElementById('imageUploadBtn');
+    const imageInput = document.getElementById('imageInput');
+
+    // Auto-resize input & Toggle Mic/Send Icon
+    msgInput.addEventListener('input', function() {
+        this.style.height = 'auto';
+        this.style.height = (this.scrollHeight) + 'px';
+        if(this.value.trim().length > 0) {
+            actionIcon.className = 'fa-solid fa-paper-plane';
+            actionIcon.dataset.mode = 'send';
+        } else {
+            actionIcon.className = 'fa-solid fa-microphone';
+            actionIcon.dataset.mode = 'mic';
+        }
+    });
+
+    // Enter key to send
+    msgInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (msgInput.value.trim().length > 0) sendMessage();
+        }
+    });
+
+    // Toggle Attach Menu
+    attachBtn.addEventListener('click', () => {
+        attachMenu.classList.toggle('active');
+    });
+
+    // Close attach menu on click outside
+    document.addEventListener('click', (e) => {
+        if (!attachBtn.contains(e.target) && !attachMenu.contains(e.target)) {
+            attachMenu.classList.remove('active');
+        }
+    });
+
+    // Action Button Logic (Send/Mic)
+    mainActionBtn.addEventListener('click', () => {
+        if (actionIcon.dataset.mode === 'send') {
+            sendMessage();
+        } else {
+            recordVoice();
+        }
+    });
+
+    function formatTime(timestamp) {
+        const date = new Date(timestamp);
+        return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    }
+
+    // Delete Message function
+    function deleteMessage(messageId, mediaUrl) {
+        if (confirm("کیا آپ واقعی یہ میسج حذف (Delete) کرنا چاہتے ہیں؟")) {
+            database.ref('messages/' + messageId).remove().then(() => {
+                if (mediaUrl && mediaUrl !== 'null' && mediaUrl !== 'undefined') {
+                    // Try to delete from storage if it's media
+                    try {
+                        const fileRef = storage.refFromURL(mediaUrl);
+                        fileRef.delete().catch(e => console.log("Storage delete error:", e));
+                    } catch (e) {}
+                }
+            });
+        }
+    }
+
+    // Send Text Message
+    function sendMessage() {
+        const text = msgInput.value.trim();
+        if (text && currentUser) {
+            database.ref("messages").push({
+                text: text,
+                sender: currentUser,
+                type: 'text',
+                timestamp: Date.now()
+            });
+            msgInput.value = "";
+            msgInput.style.height = 'auto';
+            actionIcon.className = 'fa-solid fa-microphone';
+            actionIcon.dataset.mode = 'mic';
+        }
+    }
+
+    // Image Upload
+    imageUploadBtn.addEventListener('click', () => {
+        imageInput.click();
+        attachMenu.classList.remove('active');
+    });
+
+    imageInput.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const fileName = `image_${Date.now()}_${file.name}`;
+        const storageRef = storage.ref('chat_images/' + fileName);
+        
+        actionIcon.className = 'fa-solid fa-spinner fa-spin';
+        
+        try {
+            const snapshot = await storageRef.put(file);
+            const downloadUrl = await snapshot.ref.getDownloadURL();
+            
+            database.ref("messages").push({
+                mediaUrl: downloadUrl,
+                sender: currentUser,
+                type: 'image',
+                timestamp: Date.now()
+            });
+        } catch (error) {
+            alert("امیج اپلوڈ کرنے میں مسئلہ آیا۔");
+        } finally {
+            if(msgInput.value.trim() === "") {
+                actionIcon.className = 'fa-solid fa-microphone';
+            } else {
+                actionIcon.className = 'fa-solid fa-paper-plane';
+            }
+            imageInput.value = '';
+        }
+    });
+
+    // Voice Recording
+    let mediaRecorder;
+    let audioChunks = [];
+    let isRecording = false;
+
+    async function recordVoice() {
+        if (!isRecording) {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.start();
+                isRecording = true;
+                mainActionBtn.classList.add('recording');
+                msgInput.placeholder = "ریکارڈنگ ہو رہی ہے... روکنے کے لئے مائیک پر کلک کریں";
+                msgInput.disabled = true;
+                
+                mediaRecorder.ondataavailable = event => {
+                    audioChunks.push(event.data);
+                };
+            } catch (err) {
+                alert("مائیکروفون تک رسائی کی اجازت نہیں ملی۔");
+            }
+        } else {
+            mediaRecorder.stop();
+            isRecording = false;
+            mainActionBtn.classList.remove('recording');
+            msgInput.placeholder = "میسج ٹائپ کریں...";
+            msgInput.disabled = false;
+            
+            mediaRecorder.onstop = async () => {
+                const audioBlob = new Blob(audioChunks, { type: 'audio/mp3' });
+                audioChunks = [];
+                
+                const fileName = `voice_${Date.now()}.mp3`;
+                const storageRef = storage.ref('voice_messages/' + fileName);
+                
+                actionIcon.className = 'fa-solid fa-spinner fa-spin';
+                
+                try {
+                    const snapshot = await storageRef.put(audioBlob);
+                    const downloadUrl = await snapshot.ref.getDownloadURL();
+                    
+                    database.ref("messages").push({
+                        mediaUrl: downloadUrl,
+                        sender: currentUser,
+                        type: 'voice',
+                        timestamp: Date.now()
+                    });
+                } catch (error) {
+                    alert("وائس میسج اپلوڈ کرنے میں مسئلہ آیا۔");
+                } finally {
+                    actionIcon.className = 'fa-solid fa-microphone';
+                }
+            };
+        }
+    }
+
+    // Load Messages in Realtime
+    database.ref("messages").on("value", (snapshot) => {
+        // Clear previous messages except date divider
+        chatBox.innerHTML = '<div class="date-divider"><span>آج</span></div>';
+        
+        snapshot.forEach((childSnapshot) => {
+            const messageId = childSnapshot.key;
+            const data = childSnapshot.val();
+            const isMe = data.sender === currentUser;
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('message');
+            msgDiv.classList.add(isMe ? 'msg-outgoing' : 'msg-incoming');
+            
+            let content = '';
+            
+            if (!isMe) {
+                // Generate a random color for user name based on their name length for variety
+                const colors = ['#027eb5', '#35cd96', '#e542a3', '#91ab01', '#ba33dc', '#dfb610'];
+                const colorIndex = data.sender ? data.sender.length % colors.length : 0;
+                content += `<span class="sender-name" style="color: ${colors[colorIndex]}">${data.sender}</span>`;
+            }
+            
+            if (data.type === 'text') {
+                content += data.text;
+            } else if (data.type === 'voice') {
+                content += `<audio src="${data.mediaUrl}" controls></audio>`;
+            } else if (data.type === 'image') {
+                content += `<img src="${data.mediaUrl}" alt="image" loading="lazy" onclick="window.open(this.src)" style="max-height: 300px; object-fit: contain;">`;
+            }
+
+            const time = data.timestamp ? formatTime(data.timestamp) : '';
+            
+            const mediaUrlStr = data.mediaUrl ? `'${data.mediaUrl}'` : 'null';
+            const deleteHtml = isMe ? `<i class="fa-solid fa-trash-can delete-icon" onclick="deleteMessage('${messageId}', ${mediaUrlStr})" title="Delete"></i>` : '';
+            const ticks = isMe ? `<i class="fa-solid fa-check-double"></i>` : '';
+            
+            content += `<div class="msg-meta">${deleteHtml} ${time} ${ticks}</div>`;
+            
+            msgDiv.innerHTML = content;
+            chatBox.appendChild(msgDiv);
+        });
+        
+        // Auto scroll to bottom
+        chatBox.scrollTop = chatBox.scrollHeight;
+    });
+
+</script>
+</body>
+</html>
